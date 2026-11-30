@@ -32,12 +32,12 @@ def make_snowpack(para, height, nb_layers, layer_types = None, layer_thicknesses
 	layer_colors = np.array([para.loc[n, "color"] for n in rand_choices])
 	layer_density = np.array([para.loc[n, "density"] for n in rand_choices])
 
-	layer_thicknesses = np.random.rand(nb_layers)
-	layer_thicknesses = layer_thicknesses / layer_thicknesses.sum() * height
+	layer_thick = np.random.rand(nb_layers) if layer_thicknesses is None else np.array(layer_thicknesses)
+	layer_thick = layer_thick / layer_thick.sum() * height
 
 	df_layers = pd.DataFrame({"z_min": np.zeros(nb_layers),
                           "z_max":np.zeros(nb_layers),
-                          "thickness": layer_thicknesses,
+                          "thickness": layer_thick,
                           "snow_type": layer_types,
                           "k": layer_ks,
                           "density": layer_density,
@@ -194,11 +194,13 @@ def euler_solve(ds, u0):
 # -----------------------------------------------------------------------------------------------------------------------
 
 	# Snowpack:
-height = 2.		; nb_layers = 8
-df_layers = make_snowpack(paradict, height=2., nb_layers=1, layer_types=("melt_form", "rounded_grain", "faceted_grain", "wind_pack", "fresh_snow"))
+height = 1.		; nb_layers = 5	# nb_layer is irrelevant if the layer_types or thickness are given
+layer_types = ("melt_form", "rounded_grain", "faceted_grain", "wind_pack", "fresh_snow")
+thicknesses = [.2, .2, .1, .2, .3]	# proportion of height
+df_layers = make_snowpack(paradict, height=height, nb_layers=1, layer_types=layer_types, layer_thicknesses=thicknesses)
 
 	# Time axis
-start = "2026-01-01" ; end = "2026-01-02" ; set_dt = '1h'
+start = "2026-01-01" ; end = "2026-03-02" ; set_dt = '1h'
 time = pd.date_range(start, end, freq=set_dt)   
 dt = (time[1] - time[0]).total_seconds()                       # 3600 s
 
@@ -206,7 +208,7 @@ hour = np.asarray(time.hour + time.minute / 60)
 doy  = np.asarray(time.dayofyear) + hour / 24                  # day of year
 
 	# Boundary conditions
-T_mean, A_day, A_year = 273.0, 4.0, 20.0       # K
+T_mean, A_day, A_year = 288.0, 4.0, 20.0       # K
 hour_warmest, day_warmest = 15, 200            # 20 July
 
 T_air = (T_mean
@@ -215,8 +217,8 @@ T_air = (T_mean
 
 # T_ground = (T_mean
 #             + A_year * np.cos(2*np.pi * (doy  - day_warmest)  / 365.25))
-T_ground = (273
-            + 2 * np.cos(2*np.pi * (doy  - day_warmest)  / 365.25))
+T_ground = (273	# ground temperature constant
+			+ 0 * np.cos(2*np.pi * (doy  - day_warmest)  / 365.25))
 
 ds = build_ds(df = df_layers, time=time, T_air=T_air, T_ground=T_ground)
 
@@ -303,7 +305,7 @@ def plot_snowpack(df_layers, ax = None):
 
 	return ax
 
-start_plot = "2026-01-01 00:00" ; end_plot = "2026-01-02 00:00"
+start_plot = "2026-02-01 00:00" ; end_plot = "2026-02-02 00:00"
 fig, (ax1, ax2) = plt.subplots(1,2, figsize = (14, 5))
 plot_U(ds, start=start_plot, end = end_plot, ax = ax1)
 ax1.set_title('Computed temperature')
@@ -325,3 +327,5 @@ plt.show()
 # %%
 plot_snowpack(df_layers)
 
+
+# %%
